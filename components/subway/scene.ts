@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { Flicker } from "./flicker";
 
 // raw: use fov as is (the overview frames itself); otherwise fov is widened on narrow screens
 export type Stop = { pos: number[]; look: number[]; fov: number; raw?: boolean };
@@ -84,6 +85,7 @@ export class DollhouseScene {
   private trainY: number;
   private trainAnim: { from: number; to: number; dur: number; t: number; fn: (k: number) => number; done: () => void } | null = null;
   private flight: Flight | null = null;
+  private flicker: Flicker | null = null;
   private base: View;
   private mode: Mode = "overview";
   private activeLevel: string | null = null;
@@ -186,6 +188,8 @@ export class DollhouseScene {
       // the bake already lit everything, so the station is shown unlit
       const mat = new THREE.MeshBasicMaterial({ map: old.map, transparent: fourth });
       m.material = mat;
+      // the chunk name, so the flickering lights can find their light maps (flicker.ts)
+      m.userData.baked = (old.name || "").replace(/_baked$/, "");
       old.dispose();
       if (fourth) {
         this.fourthMeshes.push(m);
@@ -194,6 +198,8 @@ export class DollhouseScene {
     });
     this.scene.add(station);
     this.setFourthWall(false, true);
+    // flickering fixtures: their baked light layers and glowing tubes (optional, flicker.json)
+    this.flicker = await Flicker.load(base, station, this.scene);
     train.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) (m.material as THREE.MeshStandardMaterial).envMapIntensity = 0.9;
@@ -231,6 +237,7 @@ export class DollhouseScene {
       this.raf = requestAnimationFrame(loop);
       const dt = Math.min(this.clock.getDelta(), 0.05);
       this.update(dt);
+      this.flicker?.update(performance.now() / 1000);
       this.renderer.render(this.scene, this.camera);
     };
     loop();
@@ -245,6 +252,7 @@ export class DollhouseScene {
 
   dispose() {
     cancelAnimationFrame(this.raf);
+    this.flicker?.dispose();
     this.renderer.dispose();
   }
 

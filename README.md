@@ -59,6 +59,20 @@ python3.13 -m venv .venv && .venv/bin/pip install bpy==5.2.3
 npm run compress                                       # Draco-compress the glb files
 ```
 
+## Lighting
+
+Light comes from places, not an even wash: `blender/props/lighting.py` builds discrete 4 ft
+fluorescent fixtures with gaps between them, one small area light per fixture, a dim world,
+a cooler platform and a warmer mezzanine, a few mismatched tubes and a dead one.
+
+Two fixtures flicker (by the title sign and by the exit stairs). The bake leaves them out
+of the main light map and bakes each one alone into small maps (`public/subway/flicker/`,
+listed in `flicker.json`). `components/subway/flicker.ts` adds those maps back over the
+baked atlas, scaled by a fluorescent-stutter curve, and draws the glowing tubes, so the
+pool of light on the floor and ceiling flickers with the tube. Reduced motion keeps them
+steady. Move or add flickering fixtures with `FLICKER` in `lighting.py`, then re-bake
+(the full bake now takes about 70 minutes on 4 CPU cores).
+
 Inspired by Felix Rieseberg's process of describing a scene, having Claude write the
 geometry as code, rendering a still, and iterating
 ([felixrieseberg.com/made-by-mechanical-means](https://felixrieseberg.com/made-by-mechanical-means/)).

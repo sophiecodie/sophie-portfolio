@@ -16,7 +16,7 @@ from layout import CHUNK, CEIL_Z
 from layout_dollhouse import *
 from props import station_shell, signage, map_board, countdown_clock, newsstand, stairs, furniture
 from props import cutaway, stair_flight, stair_exit
-from props import realism
+from props import realism, lighting
 from layout import COL_X, COL_STEP, PLAT_INNER, PLAT_Z as SHELL_PLAT_Z
 import build_station   # BLURB: the lightbox text, unchanged
 
@@ -83,7 +83,7 @@ def realistic_segment(m, y0, y1, gs=0):
     for x in (-4.0, -2.0, 2.0, 4.0):
         if gs and (x > 0) == (gs > 0):
             continue
-        realism.fixture(m, x, y0, y1, CEIL_Z)
+        lighting.fixture_row(m, x, y0, y1, CEIL_Z, "platform")
     for sx in (-1, 1):
         objs = realism.coping(m, sx, y0, y1, PLAT_INNER, SHELL_PLAT_Z)
         if sx < 0 and not (gs < 0):
@@ -101,6 +101,7 @@ def _segments():
 
 def assemble():
     reset()
+    lighting.FIXTURES.clear()
     # realistic materials (props/realism.py) under the same keys, so every builder picks them up
     m = realism.materials(station_shell.materials())
     M = cutaway.materials(m)
@@ -144,7 +145,7 @@ def assemble():
             bpy.data.objects.remove(o, do_unlink=True)
     for y0, y1 in _segments():
         for x in (-2.5, 2.5):
-            realism.fixture(m, x, y0, y1, MEZ_CEIL, drop=0.22)
+            lighting.fixture_row(m, x, y0, y1, MEZ_CEIL, "mezzanine", drop=0.22)
     stair_exit.open_ceiling(M, DH_START, DH_END, STAIR_HOLE, STAIR_HALF_OPEN, WALL_X, MEZ_CEIL)
     stair_exit.end_walls(M, DH_START, DH_END, WALL_X, MEZ, MEZ_CEIL)
 
@@ -244,13 +245,8 @@ def assemble():
 
 
 def lights():
-    world((1, .95, .88), 0.25)
-    for y0, y1 in _segments():
-        yc, L = (y0 + y1) / 2, y1 - y0
-        for x in (-4.0, -2.0, 2.0, 4.0):   # under the fluorescent strips (realism.fixture)
-            area((x, yc, CEIL_Z - 0.4), (0, 0, 0), 0.25, 95, (1, .92, .8), sy=L - 1.0)
-        for x in (-2.5, 2.5):      # mezzanine lamps, under the street slab
-            area((x, yc, MEZ_CEIL - 0.34), (0, 0, 0), 0.25, 110, (1, .92, .8), sy=L - 1.0)
+    # discrete fixtures, a dim world and per-level color: see props/lighting.py
+    lighting.lights()
     sun((R(40), 0, R(180)), 3.0, (1, .93, .8))   # daylight on the street
 
 

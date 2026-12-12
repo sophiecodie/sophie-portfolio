@@ -143,8 +143,14 @@ def bake_levels_and_export(path, res=2048, samples=96):
     # REUSE_LIGHT=1 keeps the light pass saved by the previous bake of the same geometry
     reuse = os.environ.get("REUSE_LIGHT") == "1" and all(
         os.path.exists(os.path.join(tex_dir, "%s_light.npy" % o.name)) for o, _ in chunks)
+    from props import lighting
+    flick = lighting.flicker_lights()
+    for objs in flick.values():   # flickering fixtures are added back by the site (see below)
+        for lo in objs:
+            lo.hide_render = True
     if not reuse:
         run("light", "DIFFUSE", {"DIRECT", "INDIRECT"}, samples)
+    flicker_lit = _bake_flicker(chunks, flick, res_of, passes, samples)
 
     def px(img, r):
         a = np.empty(r * r * 4, dtype=np.float32)
@@ -184,6 +190,7 @@ def bake_levels_and_export(path, res=2048, samples=96):
         img.save()
         baked[o.name] = img
     print("[bake] combined atlases", flush=True)
+    _write_flicker(chunks, flicker_lit, passes, res_of, px, blur, os.path.dirname(path), lighting)
     # one plain material per chunk that just shows its atlas
     for o, _ in chunks:
         m = bpy.data.materials.new(o.name + "_baked")
@@ -204,3 +211,109 @@ def bake_levels_and_export(path, res=2048, samples=96):
                               export_apply=True, export_texcoords=True, export_normals=False,
                               export_materials="EXPORT", export_yup=True)
     print("[bake] wrote", path, flush=True)
+
+
+# ---------------------------------------------------------------- flickering fixtures
+FLICKER_DIV = 4        # flicker maps are a quarter of the atlas size: the light is soft anyway
+FLICKER_REACH = 9.0    # only chunks this close (m) to a flickering fixture get its map
+
+
+def _near(o, f):
+    bb = [o.matrix_world @ v.co for v in o.data.vertices]
+    if not bb:
+        return False
+    lo = [min(p[i] for p in bb) for i in range(3)]
+    hi = [max(p[i] for p in bb) for i in range(3)]
+    q = (f["x"], f["y"], f["z"])
+    d2 = sum(max(lo[i] - q[i], 0, q[i] - hi[i]) ** 2 for i in range(3))
+    return d2 < FLICKER_REACH ** 2
+
+
+def _bake_flicker(chunks, flick, res_of, passes, samples):
+    """Bake each flickering fixture alone (no world, no other lights, no emission) into small
+    maps on the chunks near it. Returns {(chunk name, fixture id): image}."""
+    from props import lighting
+    if not flick:
+        return {}
+    sc = bpy.context.scene
+    fx = {f["id"]: f for f in lighting.FIXTURES}
+    lights = [o for o in sc.objects if o.type == "LIGHT"]
+    hidden = {o.name: o.hide_render for o in lights}
+    world_bg = sc.world.node_tree.nodes["Background"].inputs[1]
+    world_str = world_bg.default_value
+    world_bg.default_value = 0.0
+    emit = []
+    for mt in bpy.data.materials:
+        if mt.use_nodes:
+            for nd in mt.node_tree.nodes:
+                if nd.type == "BSDF_PRINCIPLED" and not nd.inputs["Emission Strength"].is_linked:
+                    emit.append((nd, nd.inputs["Emission Strength"].default_value))
+                    nd.inputs["Emission Strength"].default_value = 0.0
+    out = {}
+    for fid, objs in flick.items():
+        f = fx[fid]
+        near = [o for o, _ in chunks if _near(o, f)]
+        if not near:
+            continue
+        for lo in lights:
+            lo.hide_render = lo not in objs
+        for o in near:
+            r = max(128, res_of[o.name] // FLICKER_DIV)
+            img = bpy.data.images.new("%s_fl_%s" % (o.name, fid), r, r, alpha=False, float_buffer=True)
+            out[(o.name, fid)] = img
+            for mt in o.data.materials:
+                node = mt.node_tree.nodes["BAKE"]
+                node.image = img
+                mt.node_tree.nodes.active = node
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in near:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = near[0]
+        sc.cycles.samples = max(16, samples // 2)
+        t = time.time()
+        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, use_clear=True)
+        print("[bake] flicker %s on %d chunks in %.0fs" % (fid, len(near), time.time() - t), flush=True)
+    for lo in lights:
+        lo.hide_render = hidden[lo.name]
+    world_bg.default_value = world_str
+    for nd, v in emit:
+        nd.inputs["Emission Strength"].default_value = v
+    return out
+
+
+def _write_flicker(chunks, flicker_lit, passes, res_of, px, blur, out_dir, lighting):
+    """flicker/<chunk>__<fixture>.jpg = surface color x that fixture's light (sRGB), plus
+    flicker.json: the fixtures (Blender coordinates) and which chunk gets which map."""
+    import json
+    fdir = os.path.join(out_dir, "flicker")
+    os.makedirs(fdir, exist_ok=True)
+    for fn in os.listdir(fdir):
+        if fn.endswith(".jpg"):
+            os.remove(os.path.join(fdir, fn))
+    maps = []
+    for (cname, fid), img in flicker_lit.items():
+        r = img.size[0]
+        R = res_of[cname]
+        col = px(passes[(cname, "color")], R)
+        k = R // r
+        col = col.reshape(r, k, r, k, 3).mean(axis=(1, 3))     # color atlas down to the flicker size
+        lit = px(img, r)
+        mask = (col.max(-1) > 0.0005).astype(np.float32)
+        lit = blur(lit * mask[..., None], 1.0) / np.maximum(blur(mask, 1.0), 1e-4)[..., None]
+        out = np.clip(col * lit, 0, 1)
+        if out.max() < 0.02:      # this fixture barely reaches the chunk
+            continue
+        out = np.where(out <= 0.0031308, 12.92 * out, 1.055 * np.power(out, 1 / 2.4) - 0.055)
+        im = bpy.data.images.new("fl_" + cname, r, r, alpha=False)
+        im.pixels.foreach_set(np.concatenate([out, np.ones((r, r, 1))], -1).astype(np.float32).ravel())
+        fn = "%s__%s.jpg" % (cname, fid)
+        im.filepath_raw = os.path.join(fdir, fn)
+        im.file_format = "JPEG"
+        bpy.context.scene.render.image_settings.quality = 85
+        im.save()
+        maps.append({"chunk": cname, "fixture": fid, "file": fn})
+    fixtures = [{"id": f["id"], "level": f["level"], "pos": [f["x"], f["y"], f["z"]], "len": f["len"]}
+                for f in lighting.FIXTURES if f["state"] == "flicker"]
+    with open(os.path.join(out_dir, "flicker.json"), "w") as fp:
+        json.dump({"fixtures": fixtures, "maps": maps}, fp, indent=1)
+    print("[bake] wrote %d flicker maps" % len(maps), flush=True)
