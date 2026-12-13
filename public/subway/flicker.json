@@ -1,0 +1,116 @@
+{
+ "fixtures": [
+  {
+   "id": "platform_200_755",
+   "level": "platform",
+   "pos": [
+    2.0,
+    7.549999999999999,
+    3.6599999999999997
+   ],
+   "len": 1.1199999999999999
+  },
+  {
+   "id": "mezzanine_250_3065",
+   "level": "mezzanine",
+   "pos": [
+    2.5,
+    30.65,
+    7.720000000000001
+   ],
+   "len": 1.1199999999999999
+  }
+ ],
+ "maps": [
+  {
+   "chunk": "main_mezzanine_1",
+   "fixture": "mezzanine_250_3065",
+   "file": "main_mezzanine_1__mezzanine_250_3065.jpg"
+  },
+  {
+   "chunk": "main_mezzanine_2",
+   "fixture": "mezzanine_250_3065",
+   "file": "main_mezzanine_2__mezzanine_250_3065.jpg"
+  },
+  {
+   "chunk": "main_mezzanine_101",
+   "fixture": "mezzanine_250_3065",
+   "file": "main_mezzanine_101__mezzanine_250_3065.jpg"
+  },
+  {
+   "chunk": "main_mezzanine_300_tile",
+   "fixture": "mezzanine_250_3065",
+   "file": "main_mezzanine_300_tile__mezzanine_250_3065.jpg"
+  },
+  {
+   "chunk": "main_street_0",
+   "fixture": "mezzanine_250_3065",
+   "file": "main_street_0__mezzanine_250_3065.jpg"
+  },
+  {
+   "chunk": "main_street_1",
+   "fixture": "mezzanine_250_3065",
+   "file": "main_street_1__mezzanine_250_3065.jpg"
+  },
+  {
+   "chunk": "main_street_2",
+   "fixture": "mezzanine_250_3065",
+   "file": "main_street_2__mezzanine_250_3065.jpg"
+  },
+  {
+   "chunk": "fourth_wall_mezzanine_300_tile",
+   "fixture": "mezzanine_250_3065",
+   "file": "fourth_wall_mezzanine_300_tile__mezzanine_250_3065.jpg"
+  },
+  {
+   "chunk": "main_mezzanine_0",
+   "fixture": "platform_200_755",
+   "file": "main_mezzanine_0__platform_200_755.jpg"
+  },
+  {
+   "chunk": "main_platform_0",
+   "fixture": "platform_200_755",
+   "file": "main_platform_0__platform_200_755.jpg"
+  },
+  {
+   "chunk": "main_platform_1",
+   "fixture": "platform_200_755",
+   "file": "main_platform_1__platform_200_755.jpg"
+  },
+  {
+   "chunk": "main_platform_100",
+   "fixture": "platform_200_755",
+   "file": "main_platform_100__platform_200_755.jpg"
+  },
+  {
+   "chunk": "main_platform_101",
+   "fixture": "platform_200_755",
+   "file": "main_platform_101__platform_200_755.jpg"
+  },
+  {
+   "chunk": "main_platform_200_edge",
+   "fixture": "platform_200_755",
+   "file": "main_platform_200_edge__platform_200_755.jpg"
+  },
+  {
+   "chunk": "main_platform_300_tile",
+   "fixture": "platform_200_755",
+   "file": "main_platform_300_tile__platform_200_755.jpg"
+  },
+  {
+   "chunk": "fourth_wall_platform_0",
+   "fixture": "platform_200_755",
+   "file": "fourth_wall_platform_0__platform_200_755.jpg"
+  },
+  {
+   "chunk": "fourth_wall_platform_100",
+   "fixture": "platform_200_755",
+   "file": "fourth_wall_platform_100__platform_200_755.jpg"
+  },
+  {
+   "chunk": "fourth_wall_platform_300_tile",
+   "fixture": "platform_200_755",
+   "file": "fourth_wall_platform_300_tile__platform_200_755.jpg"
+  }
+ ]
+}
